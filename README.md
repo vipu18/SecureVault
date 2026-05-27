@@ -40,7 +40,7 @@ A self-hosted, encrypted document vault built with Flask. Every file is encrypte
 ### Install
 
 ```bash
-git clone https://github.com/yourname/SecureVault.git
+git clone https://github.com/vipu18/SecureVault.git
 cd SecureVault
 pip install -r requirements.txt
 ```
