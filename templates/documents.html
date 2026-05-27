@@ -1,0 +1,368 @@
+{% extends 'base.html' %}
+{% block title %}Documents — SecureVault{% endblock %}
+{% block page_title %}Documents{% endblock %}
+
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+  <div>
+    <h1 style="font-size:20px;font-weight:800;">📁 My Documents</h1>
+    <p style="color:var(--text2);font-size:13px;">{{ docs|length }} document(s) in your vault</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button class="btn btn-secondary btn-sm" id="bulk-share-btn" style="display:none;" onclick="openBulkShare()">🔗 Share Selected (<span id="sel-count">0</span>)</button>
+    <button class="btn btn-primary" onclick="openModal('upload-modal')">⬆️ Upload</button>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="card" style="margin-bottom:16px;padding:14px 18px;">
+  <form method="GET" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <input name="q" value="{{ q }}" placeholder="Search documents..." style="max-width:220px;padding:7px 10px;font-size:13px;">
+    <select name="type" style="padding:7px 10px;font-size:13px;width:auto;">
+      <option value="all" {% if ftype=='all' %}selected{% endif %}>All Types</option>
+      <option value="pdf" {% if ftype=='pdf' %}selected{% endif %}>PDF</option>
+      <option value="image" {% if ftype=='image' %}selected{% endif %}>Image</option>
+      <option value="document" {% if ftype=='document' %}selected{% endif %}>Document</option>
+      <option value="general" {% if ftype=='general' %}selected{% endif %}>Other</option>
+    </select>
+    <select name="sort" style="padding:7px 10px;font-size:13px;width:auto;">
+      <option value="date_desc" {% if sort=='date_desc' %}selected{% endif %}>Newest First</option>
+      <option value="date_asc" {% if sort=='date_asc' %}selected{% endif %}>Oldest First</option>
+      <option value="name_asc" {% if sort=='name_asc' %}selected{% endif %}>Name A–Z</option>
+      <option value="size_desc" {% if sort=='size_desc' %}selected{% endif %}>Largest First</option>
+    </select>
+    <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+    {% if q or ftype!='all' %}<a href="{{ url_for('documents') }}" class="btn btn-secondary btn-sm">Clear</a>{% endif %}
+  </form>
+</div>
+
+<!-- Table -->
+<div class="card">
+  {% if docs %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:32px;"><input type="checkbox" id="check-all" onchange="toggleAll(this)"></th>
+          <th>Document</th>
+          <th>Type</th>
+          <th>Size</th>
+          <th>Pages</th>
+          <th>Cloud</th>
+          <th>Uploaded</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in docs %}
+        <tr>
+          <td><input type="checkbox" class="doc-check" value="{{ doc.id }}" onchange="updateBulkBtn()"></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-size:20px;">{% if doc.doc_type=='pdf' %}📄{% elif doc.doc_type=='image' %}🖼️{% elif doc.doc_type=='document' %}📝{% else %}📁{% endif %}</span>
+              <div>
+                <div style="font-size:13px;font-weight:600;">{{ doc.original_name }}</div>
+                {% if doc.tags %}<div style="margin-top:3px;"><span class="badge badge-accent">{{ doc.tags }}</span></div>{% endif %}
+              </div>
+            </div>
+          </td>
+          <td><span class="badge badge-blue">{{ doc.doc_type | upper }}</span></td>
+          <td style="color:var(--text2);font-size:12px;">{{ doc.file_size | fmt_size }}</td>
+          <td style="color:var(--text2);font-size:12px;">{{ doc.pages }}</td>
+          <td>
+            {% if doc.cloud_synced %}
+              <span class="badge badge-green">☁️ Synced</span>
+            {% else %}
+              <button class="btn btn-secondary btn-sm" onclick="syncDoc({{ doc.id }}, this)">☁️ Sync</button>
+            {% endif %}
+          </td>
+          <td style="color:var(--text2);font-size:12px;">{{ doc.created_at | ist }}</td>
+          <td>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+              <a href="{{ url_for('document_view', doc_id=doc.id) }}" class="btn btn-secondary btn-sm" title="Details">👁️</a>
+              <a href="{{ url_for('document_download', doc_id=doc.id) }}" class="btn btn-secondary btn-sm" title="Download">⬇️</a>
+              <button class="btn btn-secondary btn-sm" onclick="quickShare({{ doc.id }}, '{{ doc.original_name }}')" title="Share">🔗</button>
+              <form method="POST" action="{{ url_for('document_delete', doc_id=doc.id) }}" style="display:inline;" onsubmit="return confirm('Delete this document?')">
+                <button type="submit" class="btn btn-secondary btn-sm" title="Delete" style="color:var(--red);">🗑️</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div style="text-align:center;padding:48px 20px;color:var(--text2);">
+    <div style="font-size:48px;margin-bottom:14px;">📭</div>
+    <div style="font-size:16px;font-weight:700;">No documents found</div>
+    <div style="font-size:13px;margin-top:6px;">{% if q %}Try a different search term{% else %}Upload your first document to get started{% endif %}</div>
+    {% if not q %}<button class="btn btn-primary" style="margin-top:16px;" onclick="openModal('upload-modal')">⬆️ Upload Now</button>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- Upload Modal -->
+<div class="modal-overlay" id="upload-modal">
+  <div class="modal modal-lg">
+    <button class="modal-close" onclick="closeModal('upload-modal')">✕</button>
+    <div class="modal-title">⬆️ Upload Documents</div>
+    <div class="modal-sub">AES-256-GCM encrypted before storage</div>
+    <form method="POST" action="{{ url_for('upload') }}" enctype="multipart/form-data" id="upload-form">
+      <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <div style="font-size:36px;margin-bottom:8px;">📂</div>
+        <div style="font-size:13px;font-weight:600;">Drop files or click to browse</div>
+        <div style="font-size:12px;color:var(--text2);margin-top:4px;">PDF, Images, Documents</div>
+        <input type="file" name="files" id="file-input" multiple style="display:none" onchange="showFiles(this)">
+      </div>
+      <div id="file-list" style="margin-top:12px;display:none;max-height:150px;overflow-y:auto;">
+        <div id="file-items"></div>
+      </div>
+      <div id="progress-area" style="display:none;margin-top:12px;">
+        <div style="font-size:12px;color:var(--text2);margin-bottom:4px;" id="progress-label">🔐 Encrypting...</div>
+        <div class="progress-bar"><div class="progress-fill" id="prog" style="width:0%"></div></div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:14px;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('upload-modal')">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="upload-btn" style="flex:1;">🔐 Encrypt & Upload</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Quick Share Modal -->
+<div class="modal-overlay" id="share-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('share-modal')">✕</button>
+    <div class="modal-title">🔗 Create Share Link</div>
+    <div class="modal-sub" id="share-doc-name">Configure sharing options</div>
+    <div id="share-step-1">
+      <form id="share-form">
+        <input type="hidden" name="doc_id" id="share-doc-id">
+        <div class="form-group">
+          <label>Link expires after (hours)</label>
+          <select name="expiry_hours" id="expiry-sel" onchange="checkCustomExpiry(this)">
+            <option value="1">1 hour</option>
+            <option value="6">6 hours</option>
+            <option value="24" selected>24 hours</option>
+            <option value="72">3 days</option>
+            <option value="168">1 week</option>
+            <option value="720">30 days</option>
+            <option value="custom">⏱️ Custom hours...</option>
+          </select>
+          <input type="number" name="custom_hours" id="custom-hours" placeholder="Enter hours (1–8760)" min="1" max="8760" style="display:none;margin-top:8px;">
+        </div>
+        <div class="form-group">
+          <label>Max views (0 = unlimited)</label>
+          <input type="number" name="view_limit" value="0" min="0" placeholder="Unlimited">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+          <label class="toggle-wrap">
+            <span class="toggle"><input type="checkbox" name="watermark_enabled" checked><span class="slider"></span></span>
+            <span class="toggle-label">Enable watermark</span>
+          </label>
+          <label class="toggle-wrap">
+            <span class="toggle"><input type="checkbox" name="otp_enabled"><span class="slider"></span></span>
+            <span class="toggle-label">Require OTP verification</span>
+          </label>
+          <label class="toggle-wrap">
+            <span class="toggle"><input type="checkbox" name="download_enabled"><span class="slider"></span></span>
+            <span class="toggle-label">Allow download</span>
+          </label>
+          <label class="toggle-wrap">
+            <span class="toggle"><input type="checkbox" name="drm_enabled" checked><span class="slider"></span></span>
+            <span class="toggle-label">Enable DRM protection</span>
+          </label>
+        </div>
+        <button type="button" class="btn btn-primary" style="width:100%;" onclick="generateShareLink()">🔗 Generate Link</button>
+      </form>
+    </div>
+    <div id="share-step-2" style="display:none;text-align:center;">
+      <div style="font-size:36px;margin:16px 0;">⚙️</div>
+      <div id="gen-label" style="font-size:14px;font-weight:600;">Generating secure link...</div>
+      <div class="progress-bar" style="margin-top:12px;"><div class="progress-fill" id="gen-prog" style="width:0%"></div></div>
+    </div>
+    <div id="share-step-3" style="display:none;">
+      <div style="text-align:center;margin-bottom:16px;">
+        <div style="font-size:32px;">✅</div>
+        <div style="font-weight:700;margin-top:6px;">Link Ready!</div>
+      </div>
+      <div class="share-link-box" id="gen-link-box">
+        <span id="gen-link" style="flex:1;word-break:break-all;font-size:12px;"></span>
+        <button class="btn btn-secondary btn-sm" onclick="copyText(document.getElementById('gen-link').textContent)">📋</button>
+      </div>
+      <div id="otp-result" style="display:none;margin-top:12px;background:rgba(108,99,255,.1);border:1px solid rgba(108,99,255,.3);border-radius:8px;padding:12px;text-align:center;">
+        <div style="font-size:11px;color:var(--text2);margin-bottom:6px;">OTP Code (share with recipient)</div>
+        <div id="otp-val" style="font-size:28px;font-weight:900;letter-spacing:8px;color:var(--accent);"></div>
+      </div>
+      <button class="btn btn-secondary" style="width:100%;margin-top:12px;" onclick="closeModal('share-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Share Modal -->
+<div class="modal-overlay" id="bulk-share-modal">
+  <div class="modal modal-lg">
+    <button class="modal-close" onclick="closeModal('bulk-share-modal')">✕</button>
+    <div class="modal-title">🔗 Bulk Share Documents</div>
+    <div class="modal-sub" id="bulk-count-label">Configure sharing for all selected files</div>
+    <form id="bulk-share-form">
+      <div class="form-group">
+        <label>Expires after (hours)</label>
+        <select name="expiry_hours" onchange="checkCustomExpiry(this, 'bulk-custom')">
+          <option value="24" selected>24 hours</option>
+          <option value="72">3 days</option>
+          <option value="168">1 week</option>
+          <option value="custom">Custom...</option>
+        </select>
+        <input type="number" name="custom_hours" id="bulk-custom" placeholder="Hours" min="1" max="8760" style="display:none;margin-top:8px;">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
+        <label class="toggle-wrap">
+          <span class="toggle"><input type="checkbox" name="watermark_enabled" checked><span class="slider"></span></span>
+          <span class="toggle-label">Watermark</span>
+        </label>
+        <label class="toggle-wrap">
+          <span class="toggle"><input type="checkbox" name="otp_enabled"><span class="slider"></span></span>
+          <span class="toggle-label">OTP Required</span>
+        </label>
+        <label class="toggle-wrap">
+          <span class="toggle"><input type="checkbox" name="download_enabled"><span class="slider"></span></span>
+          <span class="toggle-label">Allow Download</span>
+        </label>
+        <label class="toggle-wrap">
+          <span class="toggle"><input type="checkbox" name="drm_enabled" checked><span class="slider"></span></span>
+          <span class="toggle-label">DRM Protection</span>
+        </label>
+      </div>
+      <button type="button" class="btn btn-primary" style="width:100%;" onclick="doBulkShare()">🔗 Generate All Links</button>
+    </form>
+    <div id="bulk-results" style="display:none;margin-top:16px;max-height:300px;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<script>
+function openModal(id){document.getElementById(id).classList.add('active');}
+function closeModal(id){document.getElementById(id).classList.remove('active');}
+
+function toggleAll(cb) {
+  document.querySelectorAll('.doc-check').forEach(c=>c.checked=cb.checked);
+  updateBulkBtn();
+}
+function updateBulkBtn() {
+  const sel = [...document.querySelectorAll('.doc-check:checked')];
+  const btn = document.getElementById('bulk-share-btn');
+  document.getElementById('sel-count').textContent = sel.length;
+  btn.style.display = sel.length > 0 ? 'inline-flex' : 'none';
+}
+function openBulkShare() {
+  const sel = [...document.querySelectorAll('.doc-check:checked')];
+  document.getElementById('bulk-count-label').textContent = `Sharing ${sel.length} document(s)`;
+  document.getElementById('bulk-results').style.display='none';
+  openModal('bulk-share-modal');
+}
+function doBulkShare() {
+  const sel = [...document.querySelectorAll('.doc-check:checked')].map(c=>c.value);
+  const form = document.getElementById('bulk-share-form');
+  const fd = new FormData(form);
+  sel.forEach(id=>fd.append('doc_ids', id));
+  fetch('/documents/bulk-share', {method:'POST', body:fd})
+    .then(r=>r.json()).then(d=>{
+      if(d.success) {
+        const res = document.getElementById('bulk-results');
+        res.style.display='block';
+        res.innerHTML = d.results.map(r=>`
+          <div style="background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;">
+            <div style="font-size:12px;font-weight:600;margin-bottom:6px;">📄 ${r.name}</div>
+            <div class="share-link-box">
+              <span style="flex:1;font-size:11px;word-break:break-all;">${r.link}</span>
+              <button class="btn btn-secondary btn-sm" onclick="copyText('${r.link}')">📋</button>
+            </div>
+            ${r.otp ? `<div style="margin-top:6px;font-size:12px;color:var(--accent);">OTP: <strong style="letter-spacing:3px">${r.otp}</strong></div>` : ''}
+          </div>
+        `).join('');
+      }
+    });
+}
+
+let currentDocId = null;
+function quickShare(docId, docName) {
+  currentDocId = docId;
+  document.getElementById('share-doc-id').value = docId;
+  document.getElementById('share-doc-name').textContent = docName;
+  document.getElementById('share-step-1').style.display='';
+  document.getElementById('share-step-2').style.display='none';
+  document.getElementById('share-step-3').style.display='none';
+  openModal('share-modal');
+}
+
+function checkCustomExpiry(sel, customId='custom-hours') {
+  document.getElementById(customId).style.display = sel.value==='custom' ? 'block' : 'none';
+}
+
+function generateShareLink() {
+  document.getElementById('share-step-1').style.display='none';
+  document.getElementById('share-step-2').style.display='';
+  const prog = document.getElementById('gen-prog');
+  const label = document.getElementById('gen-label');
+  const steps = [{p:25,l:'🔐 Generating token...'},{p:60,l:'🔑 Applying DRM...'},{p:90,l:'🔗 Creating link...'}];
+  let i=0;
+  const iv = setInterval(()=>{if(i<steps.length){prog.style.width=steps[i].p+'%';label.textContent=steps[i].l;i++;}},400);
+  const form = document.getElementById('share-form');
+  const fd = new FormData(form);
+  fetch(`/document/${currentDocId}/share`, {method:'POST', body:fd})
+    .then(r=>r.json()).then(d=>{
+      clearInterval(iv);prog.style.width='100%';
+      setTimeout(()=>{
+        document.getElementById('share-step-2').style.display='none';
+        document.getElementById('share-step-3').style.display='';
+        document.getElementById('gen-link').textContent = d.link;
+        if(d.otp){
+          document.getElementById('otp-result').style.display='block';
+          document.getElementById('otp-val').textContent = d.otp;
+        } else {
+          document.getElementById('otp-result').style.display='none';
+        }
+      },400);
+    });
+}
+
+function syncDoc(docId, btn) {
+  btn.disabled=true; btn.textContent='⏳ Syncing...';
+  fetch(`/document/${docId}/cloud-sync`, {method:'POST'})
+    .then(r=>r.json()).then(d=>{
+      if(d.success){
+        btn.outerHTML='<span class="badge badge-green">☁️ Synced</span>';
+        toast('Synced to cloud!','success');
+      } else {
+        btn.disabled=false;btn.textContent='☁️ Sync';
+        toast('Sync failed: '+(d.error||'Check Settings → Cloud Storage'),'error');
+      }
+    }).catch(e=>{btn.disabled=false;btn.textContent='☁️ Sync';toast('Network error','error');});
+}
+
+function showFiles(input) {
+  const list=document.getElementById('file-list'),items=document.getElementById('file-items');
+  if(!input.files.length){list.style.display='none';return;}
+  list.style.display='block'; items.innerHTML='';
+  for(const f of input.files){
+    const el=document.createElement('div');
+    el.style.cssText='display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px;border-bottom:1px solid var(--border)';
+    el.innerHTML=`<span>📄</span><span style="flex:1">${f.name}</span><span style="color:var(--text2)">${(f.size/1024).toFixed(1)} KB</span>`;
+    items.appendChild(el);
+  }
+}
+const dz=document.getElementById('drop-zone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');document.getElementById('file-input').files=e.dataTransfer.files;showFiles(document.getElementById('file-input'));});
+document.getElementById('upload-form').addEventListener('submit',()=>{
+  if(!document.getElementById('file-input').files.length)return;
+  document.getElementById('progress-area').style.display='block';
+  document.getElementById('upload-btn').disabled=true;
+  const steps=[{p:30,l:'🔐 Encrypting...'},{p:65,l:'🔍 OCR...'},{p:90,l:'☁️ Storing...'},{p:100,l:'✅ Done!'}];
+  let i=0;const prog=document.getElementById('prog'),label=document.getElementById('progress-label');
+  const iv=setInterval(()=>{if(i<steps.length){prog.style.width=steps[i].p+'%';label.textContent=steps[i].l;i++;}},600);
+});
+</script>
+{% endblock %}

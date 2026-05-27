@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+{% block title %}KYC Profile — SecureVault{% endblock %}
+{% block page_title %}KYC Profile{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:20px;">
+  <h1 style="font-size:20px;font-weight:800;">🪪 KYC Profile</h1>
+  <p style="color:var(--text2);font-size:13px;margin-top:4px;">Verify your identity with official documents</p>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 320px;gap:20px;">
+  <div class="card">
+    <div class="card-title" style="margin-bottom:20px;">Identity Verification</div>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}{% for cat,msg in messages %}
+        <div style="padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:13px;
+          background:{% if cat=='error' %}rgba(239,68,68,.1){% else %}rgba(34,197,94,.1){% endif %};
+          border:1px solid {% if cat=='error' %}rgba(239,68,68,.3){% else %}rgba(34,197,94,.3){% endif %};
+          color:{% if cat=='error' %}var(--red){% else %}var(--green){% endif %};">{{ msg }}</div>
+      {% endfor %}{% endif %}
+    {% endwith %}
+    <form method="POST" id="kyc-form">
+      <div class="form-group">
+        <label>Document Type</label>
+        <select name="doc_type" id="doc-type" onchange="updateHint(this.value)" required>
+          <option value="">Select document type...</option>
+          <option value="aadhar" {% if kyc and kyc.doc_type=='aadhar' %}selected{% endif %}>🪪 Aadhar Card</option>
+          <option value="pan" {% if kyc and kyc.doc_type=='pan' %}selected{% endif %}>💳 PAN Card</option>
+          <option value="passport" {% if kyc and kyc.doc_type=='passport' %}selected{% endif %}>📗 Passport</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Document Number</label>
+        <input type="text" name="doc_number" id="doc-number" required
+               value="{{ kyc.doc_number if kyc else '' }}"
+               placeholder="Enter document number"
+               oninput="validateFormat(this)">
+        <div id="doc-hint" style="font-size:11px;color:var(--text3);margin-top:5px;"></div>
+        <div id="doc-error" style="font-size:11px;color:var(--red);margin-top:4px;display:none;"></div>
+      </div>
+      <div class="form-group">
+        <label>Country of Issue</label>
+        <select name="country" required>
+          <option value="India" {% if kyc and kyc.country=='India' %}selected{% endif %}>🇮🇳 India</option>
+          <option value="USA" {% if kyc and kyc.country=='USA' %}selected{% endif %}>🇺🇸 USA</option>
+          <option value="UK" {% if kyc and kyc.country=='UK' %}selected{% endif %}>🇬🇧 UK</option>
+          <option value="Other" {% if kyc and kyc.country=='Other' %}selected{% endif %}>Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Date of Birth</label>
+        <input type="date" name="dob" value="{{ kyc.dob if kyc else '' }}" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">✅ Submit for Verification</button>
+    </form>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <!-- Status -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:16px;">Verification Status</div>
+      {% if kyc and kyc.verified %}
+      <div style="text-align:center;padding:16px;">
+        <div style="font-size:40px;margin-bottom:10px;">✅</div>
+        <div style="font-size:15px;font-weight:700;color:var(--green);">Verified</div>
+        <span class="badge badge-green" style="margin-top:8px;display:inline-block;">Risk: {{ kyc.risk_score }}</span>
+      </div>
+      {% else %}
+      <div style="text-align:center;padding:16px;color:var(--text2);">
+        <div style="font-size:40px;margin-bottom:10px;">⏳</div>
+        <div style="font-size:14px;font-weight:600;">Not Verified</div>
+        <div style="font-size:12px;margin-top:6px;">Submit your document to get verified</div>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if kyc %}
+    <!-- Current Data -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:14px;">Current KYC Data</div>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:12.5px;">
+        <div><div style="color:var(--text3);font-size:10px;text-transform:uppercase;">Document Type</div><div style="font-weight:600;margin-top:2px;">{{ kyc.doc_type | upper }}</div></div>
+        <div><div style="color:var(--text3);font-size:10px;text-transform:uppercase;">Document Number</div><div style="font-weight:600;margin-top:2px;font-family:monospace;">{{ kyc.doc_number[:4] }}***{{ kyc.doc_number[-2:] }}</div></div>
+        <div><div style="color:var(--text3);font-size:10px;text-transform:uppercase;">Country</div><div style="font-weight:600;margin-top:2px;">{{ kyc.country }}</div></div>
+        <div><div style="color:var(--text3);font-size:10px;text-transform:uppercase;">Submitted</div><div style="font-weight:600;margin-top:2px;">{{ kyc.created_at | ist }}</div></div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Checklist -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:14px;">Verification Checklist</div>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="color:var(--green);">✅</span> Email verified
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          {% if kyc and kyc.verified %}<span style="color:var(--green);">✅</span>{% else %}<span style="color:var(--text3);">⬜</span>{% endif %}
+          Identity document submitted
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          {% if kyc and kyc.verified %}<span style="color:var(--green);">✅</span>{% else %}<span style="color:var(--text3);">⬜</span>{% endif %}
+          Document validated
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const hints = {
+  aadhar: {hint: 'Format: 12 digits (e.g., 123456789012)', pattern: /^\d{12}$/},
+  pan: {hint: 'Format: ABCDE1234F (5 letters + 4 digits + 1 letter)', pattern: /^[A-Z]{5}\d{4}[A-Z]$/},
+  passport: {hint: 'Format: A1234567 (1 letter + 7 digits)', pattern: /^[A-Z]\d{7}$/}
+};
+function updateHint(type) {
+  const h = document.getElementById('doc-hint');
+  const input = document.getElementById('doc-number');
+  if (hints[type]) {
+    h.textContent = hints[type].hint;
+    input.value = '';
+    if (type === 'aadhar') { input.placeholder='123456789012'; input.maxLength=12; }
+    else if (type === 'pan') { input.placeholder='ABCDE1234F'; input.maxLength=10; }
+    else if (type === 'passport') { input.placeholder='A1234567'; input.maxLength=8; }
+  } else { h.textContent=''; }
+}
+function validateFormat(input) {
+  const type = document.getElementById('doc-type').value;
+  const err = document.getElementById('doc-error');
+  if (!type || !hints[type]) { err.style.display='none'; return; }
+  const val = input.value.toUpperCase();
+  input.value = val;
+  if (val && !hints[type].pattern.test(val)) {
+    err.textContent = 'Invalid format. ' + hints[type].hint;
+    err.style.display = 'block';
+  } else { err.style.display='none'; }
+}
+// Set hint on page load if editing
+const sel = document.getElementById('doc-type');
+if (sel.value) updateHint(sel.value);
+</script>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Notifications — SecureVault{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:20px;">
+  <h1 style="font-size:20px;font-weight:800;">🔔 Notifications</h1>
+</div>
+<div class="card">
+  {% if notifs %}
+    {% for n in notifs %}
+    <div style="display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-bottom:1px solid var(--border);">
+      <div style="font-size:22px;margin-top:2px;">
+        {% if n.ntype=='success' %}✅{% elif n.ntype=='warning' %}⚠️{% elif n.ntype=='error' %}❌{% else %}ℹ️{% endif %}
+      </div>
+      <div style="flex:1;">
+        <div style="font-size:13.5px;font-weight:700;">{{ n.title }}</div>
+        <div style="font-size:12.5px;color:var(--text2);margin-top:3px;">{{ n.message }}</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:6px;">{{ n.created_at | ist }}</div>
+      </div>
+      <span class="badge {% if n.ntype=='success' %}badge-green{% elif n.ntype=='warning' %}badge-yellow{% elif n.ntype=='error' %}badge-red{% else %}badge-blue{% endif %}">{{ n.ntype }}</span>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div style="text-align:center;padding:48px;color:var(--text2);">
+      <div style="font-size:44px;margin-bottom:12px;">🔔</div>
+      <div style="font-size:15px;font-weight:700;">No notifications</div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

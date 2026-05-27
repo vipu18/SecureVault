@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>{{ doc.original_name }} — SecureVault Secure View</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Inter',system-ui,sans-serif;background:#0d0e14;color:#e2e4f0;min-height:100vh;
+     -webkit-user-select:none;-moz-user-select:none;user-select:none;}
+
+.topbar{background:#13141c;border-bottom:1px solid #2a2b3d;padding:0 20px;height:52px;
+  display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;}
+.logo{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:#e2e4f0;}
+.logo-icon{width:28px;height:28px;background:linear-gradient(135deg,#6c63ff,#a855f7);border-radius:8px;
+  display:flex;align-items:center;justify-content:center;font-size:13px;}
+.mode-badge{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);color:#f59e0b;
+  padding:4px 12px;border-radius:8px;font-size:12px;font-weight:600;}
+.chip{padding:4px 10px;border-radius:8px;font-size:11px;font-weight:700;}
+.chip-green{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);color:#22c55e;}
+.chip-purple{background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.3);color:#a855f7;}
+
+.doc-bar{background:#1a1b25;border:1px solid #2a2b3d;border-radius:12px;margin:14px 20px 0;
+  padding:12px 18px;display:flex;align-items:center;gap:12px;}
+.doc-name{font-size:14px;font-weight:700;}
+.doc-meta{font-size:11.5px;color:#8b8fa8;margin-top:2px;display:flex;align-items:center;gap:8px;}
+
+/* PREVIEW WRAPPER — key: no overflow:hidden on outer, watermark is CSS only */
+.preview-outer{position:relative;margin:14px 20px;}
+
+/* PDF rendered via pdf.js onto canvas — full control, no iframe needed */
+#pdf-canvas-wrap{
+  position:relative;background:#fff;border-radius:12px;overflow:hidden;
+  border:1px solid #2a2b3d;min-height:500px;
+  display:flex;flex-direction:column;align-items:center;
+}
+#pdf-canvas{display:block;max-width:100%;}
+
+/* Image preview */
+#img-wrap{border-radius:12px;overflow:hidden;border:1px solid #2a2b3d;}
+#img-wrap img{display:block;width:100%;height:auto;}
+
+/* Other file type */
+#other-wrap{background:#1a1b25;border:1px solid #2a2b3d;border-radius:12px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:300px;gap:14px;color:#8b8fa8;}
+
+/* Watermark: absolute over canvas, pointer-events:none */
+.wm-layer{
+  position:absolute;inset:0;pointer-events:none;z-index:20;
+  overflow:hidden;border-radius:12px;
+}
+.wm-text{
+  position:absolute;
+  font-family:'Arial Black',Arial,sans-serif;font-weight:900;
+  text-transform:uppercase;white-space:nowrap;pointer-events:none;letter-spacing:5px;
+}
+.wm-center{top:50%;left:50%;transform:translate(-50%,-50%) rotate(-35deg);
+  font-size:58px;color:rgba(59,63,200,0.22);text-shadow:2px 2px 5px rgba(0,0,0,.1);}
+.wm-top{top:18%;left:50%;transform:translate(-50%,-50%) rotate(-35deg);
+  font-size:36px;color:rgba(59,63,200,0.13);}
+.wm-bottom{top:82%;left:50%;transform:translate(-50%,-50%) rotate(-35deg);
+  font-size:36px;color:rgba(59,63,200,0.13);}
+.wm-left{top:50%;left:20%;transform:translate(-50%,-50%) rotate(-35deg);
+  font-size:26px;color:rgba(59,63,200,0.09);}
+.wm-right{top:50%;left:80%;transform:translate(-50%,-50%) rotate(-35deg);
+  font-size:26px;color:rgba(59,63,200,0.09);}
+
+/* PDF nav */
+.pdf-nav{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#1a1b25;
+  border-top:1px solid #2a2b3d;width:100%;}
+.pdf-nav button{padding:5px 12px;border-radius:6px;border:1px solid #2a2b3d;
+  background:#252636;color:#e2e4f0;font-size:12px;cursor:pointer;}
+.pdf-nav button:hover{background:#2a2b3d;}
+.pdf-nav button:disabled{opacity:.4;cursor:not-allowed;}
+#pdf-page-info{font-size:12px;color:#8b8fa8;font-family:monospace;}
+#pdf-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:500px;gap:12px;color:#8b8fa8;}
+.spinner{width:36px;height:36px;border:3px solid #2a2b3d;border-top-color:#6c63ff;
+  border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* DRM overlay */
+#block-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:9999;
+  align-items:center;justify-content:center;flex-direction:column;gap:14px;}
+#block-overlay .bicon{font-size:52px;}
+#block-overlay .bmsg{font-size:20px;font-weight:800;color:#ef4444;}
+#block-overlay .bsub{font-size:13px;color:#aaa;text-align:center;}
+#devtools-bar{display:none;position:fixed;top:0;left:0;width:100%;background:#ef4444;
+  color:#fff;text-align:center;padding:9px;font-weight:700;font-size:13px;z-index:9998;}
+
+.footer{background:#13141c;border-top:1px solid #2a2b3d;padding:11px 20px;
+  display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#5a5e78;}
+.dl-btn{background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.3);color:#3b82f6;
+  padding:6px 14px;border-radius:8px;font-size:12px;font-weight:600;text-decoration:none;display:inline-block;}
+</style>
+</head>
+<body>
+
+<div id="devtools-bar">⚠️ Developer Tools Detected — Access restricted</div>
+<div id="block-overlay">
+  <div class="bicon">🚫</div>
+  <div class="bmsg">Action Blocked by DRM</div>
+  <div class="bsub">This document is protected.<br>Screenshots, printing &amp; copying are disabled.</div>
+</div>
+
+<div class="topbar">
+  <div class="logo"><div class="logo-icon">🔐</div> SecureVault</div>
+  <div class="mode-badge">🔒 View-only mode{% if not share.download_enabled %} — Download disabled by owner{% endif %}</div>
+  <div style="display:flex;gap:8px;">
+    <span class="chip chip-green">AES-256-GCM</span>
+    {% if share.drm_enabled %}<span class="chip chip-purple">DRM</span>{% endif %}
+  </div>
+</div>
+
+<div class="doc-bar">
+  <span style="font-size:26px;">{% if doc.doc_type=='pdf' %}📄{% elif doc.doc_type=='image' %}🖼️{% else %}📁{% endif %}</span>
+  <div>
+    <div class="doc-name">{{ doc.original_name }}</div>
+    <div class="doc-meta">
+      <span>{{ doc.mime_type }}</span><span>·</span>
+      <span>{{ doc.file_size | fmt_size }}</span><span>·</span>
+      <span>🔒 View Only</span>
+    </div>
+  </div>
+</div>
+
+<div class="preview-outer">
+
+  {% if doc.doc_type == 'image' %}
+  <div id="img-wrap">
+    <img src="/share/{{ token }}/preview" draggable="false" oncontextmenu="return false" alt="">
+  </div>
+
+  {% elif doc.doc_type == 'pdf' %}
+  <div id="pdf-canvas-wrap">
+    <div id="pdf-loading">
+      <div class="spinner"></div>
+      <div style="font-size:13px;">Loading PDF...</div>
+    </div>
+    <canvas id="pdf-canvas" style="display:none;"></canvas>
+    <div class="pdf-nav" id="pdf-nav" style="display:none;">
+      <button id="prev-btn" onclick="changePage(-1)">← Prev</button>
+      <span id="pdf-page-info">Page 1 / 1</span>
+      <button id="next-btn" onclick="changePage(1)">Next →</button>
+      <span style="margin-left:auto;font-size:11px;color:#5a5e78;">🔒 DRM Protected</span>
+    </div>
+  </div>
+
+  {% else %}
+  <div id="other-wrap">
+    <span style="font-size:52px;">📄</span>
+    <div style="font-size:14px;font-weight:600;color:#e2e4f0;">{{ doc.original_name }}</div>
+    {% if share.download_enabled %}
+      <a class="dl-btn" href="/share/{{ token }}/download">⬇️ Download File</a>
+    {% else %}
+      <div style="font-size:12px;">Download disabled by owner</div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if share.watermark_enabled %}
+  <div class="wm-layer" aria-hidden="true">
+    <div class="wm-text wm-center">VAULTID · PROTECTED</div>
+    <div class="wm-text wm-top">NO COPY · NO DOWNLOAD</div>
+    <div class="wm-text wm-bottom">VAULTID · SECURE</div>
+    <div class="wm-text wm-left">PROTECTED</div>
+    <div class="wm-text wm-right">SECURE</div>
+  </div>
+  {% endif %}
+
+</div>
+
+<div class="footer">
+  <span>🔐 Protected by SecureVault DRM · AES-256-GCM Encrypted</span>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span>Views: {{ share.view_count }}{% if share.view_limit %}/{{ share.view_limit }}{% endif %}</span>
+    {% if share.download_enabled %}
+      <a class="dl-btn" href="/share/{{ token }}/download">⬇️ Download</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if doc.doc_type == 'pdf' %}
+<!-- PDF.js from CDN — renders PDF on canvas, no iframe needed -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+let pdfDoc = null;
+let pageNum = 1;
+let pageRendering = false;
+let pageNumPending = null;
+const canvas = document.getElementById('pdf-canvas');
+const ctx = canvas.getContext('2d');
+
+function renderPage(num) {
+  pageRendering = true;
+  pdfDoc.getPage(num).then(page => {
+    const scale = Math.min(window.innerWidth * 0.85 / page.getViewport({scale:1}).width, 1.5);
+    const viewport = page.getViewport({scale});
+    canvas.height = viewport.height;
+    canvas.width = viewport.width;
+    page.render({canvasContext: ctx, viewport}).promise.then(() => {
+      pageRendering = false;
+      if (pageNumPending !== null) {
+        renderPage(pageNumPending);
+        pageNumPending = null;
+      }
+      document.getElementById('pdf-page-info').textContent = `Page ${num} / ${pdfDoc.numPages}`;
+      document.getElementById('prev-btn').disabled = num <= 1;
+      document.getElementById('next-btn').disabled = num >= pdfDoc.numPages;
+    });
+  });
+}
+
+function changePage(delta) {
+  const newPage = pageNum + delta;
+  if (newPage < 1 || newPage > pdfDoc.numPages) return;
+  pageNum = newPage;
+  if (pageRendering) { pageNumPending = pageNum; } else { renderPage(pageNum); }
+}
+
+// Load PDF from our preview endpoint
+fetch('/share/{{ token }}/preview')
+  .then(r => {
+    if (!r.ok) throw new Error('Failed to load PDF: ' + r.status);
+    return r.arrayBuffer();
+  })
+  .then(buffer => {
+    return pdfjsLib.getDocument({data: buffer}).promise;
+  })
+  .then(pdf => {
+    pdfDoc = pdf;
+    document.getElementById('pdf-loading').style.display = 'none';
+    canvas.style.display = 'block';
+    document.getElementById('pdf-nav').style.display = 'flex';
+    renderPage(1);
+  })
+  .catch(err => {
+    document.getElementById('pdf-loading').innerHTML =
+      '<div style="color:#ef4444;font-size:14px;">❌ Failed to load PDF<br><span style="font-size:12px;color:#aaa;">' + err.message + '</span></div>';
+  });
+</script>
+{% endif %}
+
+<script>
+const DRM_ON = {% if share.drm_enabled %}true{% else %}false{% endif %};
+function showBlock(){const ov=document.getElementById('block-overlay');ov.style.display='flex';setTimeout(()=>ov.style.display='none',2200);}
+document.addEventListener('contextmenu',e=>{e.preventDefault();if(DRM_ON)showBlock();});
+document.addEventListener('keydown',e=>{
+  if(e.key==='PrintScreen'||e.keyCode===44){e.preventDefault();if(DRM_ON)showBlock();return false;}
+  if(e.key==='F12'||e.keyCode===123){e.preventDefault();if(DRM_ON)showBlock();return false;}
+  if(e.ctrlKey||e.metaKey){
+    if('cpsuaijk'.includes(e.key.toLowerCase())){e.preventDefault();if(DRM_ON)showBlock();return false;}
+    if(e.shiftKey&&'ijck'.includes(e.key.toLowerCase())){e.preventDefault();if(DRM_ON)showBlock();return false;}
+  }
+});
+document.addEventListener('copy',e=>{e.preventDefault();if(DRM_ON)showBlock();});
+document.addEventListener('cut',e=>e.preventDefault());
+document.addEventListener('dragstart',e=>e.preventDefault());
+document.addEventListener('selectstart',e=>{if(DRM_ON)e.preventDefault();});
+window.print=()=>{if(DRM_ON)showBlock();return false;};
+window.addEventListener('beforeprint',e=>{if(DRM_ON){e.preventDefault();showBlock();}});
+(function(){
+  const bar=document.getElementById('devtools-bar');
+  setInterval(()=>{
+    bar.style.display=(DRM_ON&&(window.outerWidth-window.innerWidth>160||window.outerHeight-window.innerHeight>160))?'block':'none';
+  },800);
+})();
+</script>
+</body>
+</html>

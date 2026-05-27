@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Recipients — SecureVault{% endblock %}
+{% block page_title %}Recipients{% endblock %}
+{% block content %}
+<div style="margin-bottom:20px;">
+  <h1 style="font-size:20px;font-weight:800;">👥 Recipients</h1>
+  <p style="color:var(--text2);font-size:13px;margin-top:4px;">People who have accessed your shared documents</p>
+</div>
+<div class="card">
+  {% if viewers %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Recipient</th><th>Device</th><th>IP Address</th><th>Total Views</th><th>Last Seen</th></tr></thead>
+      <tbody>
+        {% for v in viewers %}
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="width:32px;height:32px;border-radius:8px;background:rgba(108,99,255,.15);display:flex;align-items:center;justify-content:center;font-size:14px;">👤</div>
+              <div>
+                <div style="font-size:13px;font-weight:600;">{{ v.actor }}</div>
+                <div style="font-size:10.5px;color:var(--text3);">Anonymous viewer</div>
+              </div>
+            </div>
+          </td>
+          <td style="font-size:12px;">{% if v.device=='Mobile' %}📱{% else %}💻{% endif %} {{ v.device }}</td>
+          <td style="font-size:12px;font-family:monospace;color:var(--text2);">{{ v.ip_address }}</td>
+          <td><span class="badge badge-blue">{{ v.views }} views</span></td>
+          <td style="font-size:11.5px;color:var(--text3);">{{ v.last_seen | ist }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div style="text-align:center;padding:48px;color:var(--text2);">
+    <div style="font-size:44px;margin-bottom:12px;">👥</div>
+    <div style="font-size:15px;font-weight:700;">No recipients yet</div>
+    <div style="font-size:12px;margin-top:6px;">Share documents and track who views them here.</div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% block title %}KYC Bundles — SecureVault{% endblock %}
+{% block page_title %}KYC Bundles{% endblock %}
+{% block content %}
+<div style="margin-bottom:20px;">
+  <h1 style="font-size:20px;font-weight:800;">📦 KYC Bundles</h1>
+  <p style="color:var(--text2);font-size:13px;margin-top:4px;">Package and share your verified KYC documents as a bundle</p>
+</div>
+<div style="display:grid;grid-template-columns:1fr 300px;gap:20px;">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Create KYC Bundle</span>
+      {% if kyc and kyc.verified %}<span class="badge badge-green">✅ KYC Verified</span>{% else %}<span class="badge badge-yellow">⚠️ Verify KYC first</span>{% endif %}
+    </div>
+    {% if not kyc or not kyc.verified %}
+    <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);border-radius:10px;padding:14px;margin-bottom:16px;font-size:13px;color:var(--yellow);">
+      ⚠️ Complete your <a href="{{ url_for('kyc') }}" style="color:var(--yellow);">KYC profile</a> first to create verified bundles.
+    </div>
+    {% endif %}
+    <div style="font-size:13px;color:var(--text2);margin-bottom:16px;">Select documents to include in your KYC bundle:</div>
+    {% if docs %}
+    <div style="display:flex;flex-direction:column;gap:8px;max-height:350px;overflow-y:auto;">
+      {% for doc in docs %}
+      <label style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--card2);border:1px solid var(--border);border-radius:8px;cursor:pointer;">
+        <input type="checkbox" value="{{ doc.id }}" class="bundle-check" style="width:16px;height:16px;">
+        <span style="font-size:18px;">{% if doc.doc_type=='pdf' %}📄{% elif doc.doc_type=='image' %}🖼️{% else %}📁{% endif %}</span>
+        <div style="flex:1;">
+          <div style="font-size:13px;font-weight:600;">{{ doc.original_name }}</div>
+          <div style="font-size:11px;color:var(--text2);">{{ doc.file_size | fmt_size }} · {{ doc.created_at | ist }}</div>
+        </div>
+        <span class="badge badge-accent">{{ doc.doc_type | upper }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <div style="margin-top:16px;display:flex;gap:10px;">
+      <button class="btn btn-primary" {% if not kyc or not kyc.verified %}disabled{% endif %} onclick="createBundle()" style="flex:1;">📦 Generate KYC Bundle Link</button>
+    </div>
+    {% else %}
+    <div style="text-align:center;padding:32px;color:var(--text2);">
+      <div style="font-size:36px;margin-bottom:10px;">📭</div>
+      <div style="font-weight:600;">No documents uploaded yet</div>
+      <a href="{{ url_for('upload_page') }}" class="btn btn-primary" style="margin-top:12px;">Upload Documents</a>
+    </div>
+    {% endif %}
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px;">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:14px;">🪪 KYC Status</div>
+      {% if kyc %}
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Type</span><span class="badge badge-accent">{{ kyc.doc_type | upper }}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Country</span><span>{{ kyc.country }}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Risk Score</span><span class="badge badge-green">{{ kyc.risk_score }}</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Status</span>
+          {% if kyc.verified %}<span class="badge badge-green">✅ Verified</span>{% else %}<span class="badge badge-yellow">Pending</span>{% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div style="text-align:center;padding:16px;color:var(--text2);font-size:12px;">No KYC data yet. <a href="{{ url_for('kyc') }}" style="color:var(--accent);">Verify now</a></div>
+      {% endif %}
+    </div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:10px;">ℹ️ What is a KYC Bundle?</div>
+      <div style="font-size:12.5px;color:var(--text2);line-height:1.7;">
+        A KYC Bundle packages your identity documents with your verification status into a single secure share link. Recipients can verify your identity without you sharing raw documents multiple times.
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="bundle-result-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('bundle-result-modal')">✕</button>
+    <div class="modal-title">📦 KYC Bundle Ready!</div>
+    <div class="modal-sub">Share this link with the recipient</div>
+    <div class="share-link-box">
+      <span id="bundle-link" style="flex:1;font-size:12px;word-break:break-all;"></span>
+      <button class="btn btn-secondary btn-sm" onclick="copyText(document.getElementById('bundle-link').textContent)">📋</button>
+    </div>
+    <div id="bundle-otps" style="margin-top:12px;"></div>
+    <button class="btn btn-secondary" style="width:100%;margin-top:12px;" onclick="closeModal('bundle-result-modal')">Close</button>
+  </div>
+</div>
+<script>
+function createBundle() {
+  const ids = [...document.querySelectorAll('.bundle-check:checked')].map(c=>c.value);
+  if(!ids.length) { toast('Select at least one document','error'); return; }
+  const fd = new FormData();
+  ids.forEach(id=>fd.append('doc_ids',id));
+  fd.append('watermark_enabled','1');
+  fd.append('drm_enabled','1');
+  fd.append('otp_enabled','1');
+  fd.append('expiry_hours','72');
+  fetch('/documents/bulk-share',{method:'POST',body:fd})
+    .then(r=>r.json()).then(d=>{
+      if(d.success && d.results.length) {
+        const r = d.results[0];
+        document.getElementById('bundle-link').textContent = r.link;
+        document.getElementById('bundle-otps').innerHTML = d.results.map(r=>
+          `<div style="margin-bottom:8px;font-size:12px;"><strong>${r.name}</strong>: OTP <span style="color:var(--accent);font-family:monospace;letter-spacing:3px;">${r.otp||'N/A'}</span></div>`
+        ).join('');
+        openModal('bundle-result-modal');
+      }
+    });
+}
+</script>
+{% endblock %}

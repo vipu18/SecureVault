@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — SecureVault{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+  <div>
+    <h1 style="font-size:20px;font-weight:800;">Welcome back, {{ session.get('user_name','').split()[0] }} 👋</h1>
+    <p style="color:var(--text2);font-size:13px;margin-top:4px;">Your vault is encrypted and secure.</p>
+  </div>
+  <button class="btn btn-primary" onclick="openModal('upload-modal')">
+    ⬆️ Upload Files
+  </button>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-icon">📄</div>
+    <div class="stat-value" style="color:var(--accent);">{{ total_docs }}</div>
+    <div class="stat-label">Documents</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">🔗</div>
+    <div class="stat-value" style="color:var(--blue);">{{ total_shares }}</div>
+    <div class="stat-label">Active Shares</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">👁️</div>
+    <div class="stat-value" style="color:var(--purple);">{{ total_views }}</div>
+    <div class="stat-label">Total Views</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">💾</div>
+    <div class="stat-value" style="color:var(--green);font-size:20px;">{{ storage_used | fmt_size }}</div>
+    <div class="stat-label">Storage Used</div>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 340px;gap:20px;">
+  <!-- Recent Documents -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">📁 Recent Documents</span>
+      <a href="{{ url_for('documents') }}" style="font-size:12px;color:var(--accent);text-decoration:none;">View all →</a>
+    </div>
+    {% if docs %}
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;">
+      {% for doc in docs %}
+      <a href="{{ url_for('document_view', doc_id=doc.id) }}" style="text-decoration:none;">
+        <div class="doc-card" style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:14px;cursor:pointer;transition:.15s;">
+          <div style="font-size:28px;margin-bottom:8px;">
+            {% if doc.doc_type=='pdf' %}📄{% elif doc.doc_type=='image' %}🖼️{% elif doc.doc_type=='document' %}📝{% else %}📁{% endif %}
+          </div>
+          <div style="font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ doc.original_name }}</div>
+          <div style="font-size:11px;color:var(--text2);margin-top:4px;">{{ doc.file_size | fmt_size }}</div>
+          <div style="margin-top:8px;"><span class="badge badge-accent">{{ doc.doc_type | upper }}</span></div>
+          <div style="font-size:10px;color:var(--text3);margin-top:6px;">{{ doc.created_at | ist }}</div>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div style="text-align:center;padding:40px 20px;color:var(--text2);">
+      <div style="font-size:40px;margin-bottom:12px;">📭</div>
+      <div style="font-size:14px;font-weight:600;">No documents yet</div>
+      <div style="font-size:12px;margin-top:6px;">Upload your first document to get started</div>
+      <button class="btn btn-primary" style="margin-top:16px;" onclick="openModal('upload-modal')">⬆️ Upload Now</button>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Right Panel -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <!-- Recent Activity -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🕒 Recent Activity</span>
+      </div>
+      {% if recent_logs %}
+        {% for log in recent_logs %}
+        <div style="display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+          <div style="font-size:18px;">{% if log.action=='Upload' %}⬆️{% elif log.action=='View' %}👁️{% elif log.action=='Download' %}⬇️{% else %}🔗{% endif %}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:12px;font-weight:600;">{{ log.action }}</div>
+            <div style="font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ log.original_name or 'Unknown' }}</div>
+            <div style="font-size:10px;color:var(--text3);">{{ log.created_at | ist }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="text-align:center;padding:20px;color:var(--text3);font-size:12px;">No activity yet</div>
+      {% endif %}
+    </div>
+    <!-- Security Status -->
+    <div class="card">
+      <div class="card-header"><span class="card-title">🛡️ Security Status</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;">
+          <span>AES-256-GCM Encryption</span><span class="badge badge-green">Active</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;">
+          <span>PBKDF2 Key Derivation</span><span class="badge badge-green">Active</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;">
+          <span>DRM Protection</span><span class="badge badge-green">Active</span>
+        </div>
+        
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Upload Modal -->
+<div class="modal-overlay" id="upload-modal">
+  <div class="modal modal-lg">
+    <button class="modal-close" onclick="closeModal('upload-modal')">✕</button>
+    <div class="modal-title">⬆️ Upload Documents</div>
+    <div class="modal-sub">Files are encrypted with AES-256-GCM before storage</div>
+    <form method="POST" action="{{ url_for('upload') }}" enctype="multipart/form-data" id="upload-form">
+      <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <div style="font-size:40px;margin-bottom:10px;">📂</div>
+        <div style="font-size:14px;font-weight:600;">Drop files here or click to browse</div>
+        <div style="font-size:12px;color:var(--text2);margin-top:6px;">PDF, Images, Documents — up to 100MB each</div>
+        <input type="file" name="files" id="file-input" multiple style="display:none" onchange="showFiles(this)">
+      </div>
+      <div id="file-list" style="margin-top:12px;display:none;">
+        <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px;">Selected Files:</div>
+        <div id="file-items"></div>
+      </div>
+      <div id="progress-area" style="display:none;margin-top:16px;">
+        <div style="font-size:12px;color:var(--text2);margin-bottom:6px;" id="progress-label">🔐 Encrypting...</div>
+        <div class="progress-bar"><div class="progress-fill" id="prog" style="width:0%"></div></div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('upload-modal')">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="upload-btn" style="flex:1;">🔐 Encrypt & Upload</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openModal(id){document.getElementById(id).classList.add('active');}
+function closeModal(id){document.getElementById(id).classList.remove('active');}
+
+function showFiles(input) {
+  const list = document.getElementById('file-list');
+  const items = document.getElementById('file-items');
+  if (input.files.length === 0) { list.style.display='none'; return; }
+  list.style.display='block';
+  items.innerHTML = '';
+  for (const f of input.files) {
+    const el = document.createElement('div');
+    el.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12.5px;border-bottom:1px solid var(--border)';
+    el.innerHTML = `<span>📄</span><span style="flex:1">${f.name}</span><span style="color:var(--text2)">${(f.size/1024).toFixed(1)} KB</span>`;
+    items.appendChild(el);
+  }
+}
+
+// Drop zone
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => {e.preventDefault();dz.classList.add('drag');});
+dz.addEventListener('dragleave', ()=>dz.classList.remove('drag'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag');
+  document.getElementById('file-input').files = e.dataTransfer.files;
+  showFiles(document.getElementById('file-input'));
+});
+
+document.getElementById('upload-form').addEventListener('submit', function() {
+  const fi = document.getElementById('file-input');
+  if (!fi.files.length) return;
+  document.getElementById('progress-area').style.display='block';
+  document.getElementById('upload-btn').disabled = true;
+  const steps = [
+    {label:'🔐 Encrypting with AES-256-GCM...', pct:30},
+    {label:'🔍 Running OCR analysis...', pct:65},
+    {label:'☁️ Storing securely...', pct:90},
+    {label:'✅ Complete!', pct:100}
+  ];
+  let i=0;
+  const prog = document.getElementById('prog');
+  const label = document.getElementById('progress-label');
+  const iv = setInterval(()=>{
+    if(i<steps.length){
+      prog.style.width = steps[i].pct+'%';
+      label.textContent = steps[i].label;
+      i++;
+    } else clearInterval(iv);
+  }, 600);
+});
+</script>
+{% endblock %}

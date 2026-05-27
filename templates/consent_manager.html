@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Consent Manager — SecureVault{% endblock %}
+{% block page_title %}Consent Manager{% endblock %}
+{% block content %}
+<div style="margin-bottom:20px;">
+  <h1 style="font-size:20px;font-weight:800;">✅ Consent Manager</h1>
+  <p style="color:var(--text2);font-size:13px;margin-top:4px;">Control and revoke access to your shared documents</p>
+</div>
+<div class="card">
+  {% if shares %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Document</th><th>Permissions Granted</th><th>Views</th><th>Expiry</th><th>Revoke Access</th></tr></thead>
+      <tbody>
+        {% for s in shares %}
+        <tr id="row-{{ s.token[:8] }}">
+          <td>
+            <div style="font-size:13px;font-weight:600;">{{ s.original_name }}</div>
+            <div style="font-size:10.5px;color:var(--text3);">{{ s.created_at | ist }}</div>
+          </td>
+          <td>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+              <span class="badge badge-blue">👁️ View</span>
+              {% if s.download_enabled %}<span class="badge badge-green">⬇️ Download</span>{% else %}<span class="badge badge-red">🚫 Download</span>{% endif %}
+              {% if s.otp_enabled %}<span class="badge badge-purple">🔑 OTP</span>{% endif %}
+              {% if s.watermark_enabled %}<span class="badge badge-yellow">🔖 Watermark</span>{% endif %}
+              {% if s.drm_enabled %}<span class="badge badge-accent">🛡️ DRM</span>{% endif %}
+            </div>
+          </td>
+          <td style="font-size:13px;">{{ s.view_count }}{% if s.view_limit %}/{{ s.view_limit }}{% endif %}</td>
+          <td style="font-size:12px;color:var(--text2);">{{ s.expires_at | ist }}</td>
+          <td>
+            <button class="btn btn-danger btn-sm" onclick="revokeConsent('{{ s.token }}', this)">🚫 Revoke</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div style="text-align:center;padding:48px;color:var(--text2);">
+    <div style="font-size:44px;margin-bottom:12px;">✅</div>
+    <div style="font-size:15px;font-weight:700;">No active consents</div>
+    <div style="font-size:12px;margin-top:6px;">Share documents to manage access here.</div>
+  </div>
+  {% endif %}
+</div>
+<script>
+function revokeConsent(token, btn) {
+  if(!confirm('Revoke access? The recipient will immediately lose access.')) return;
+  btn.disabled=true; btn.textContent='⏳ Revoking...';
+  fetch('/share/'+token+'/revoke',{method:'POST'}).then(r=>r.json()).then(d=>{
+    if(d.success){
+      const row=document.getElementById('row-'+token.slice(0,8));
+      if(row) row.style.opacity='.4';
+      btn.textContent='✅ Revoked'; btn.disabled=true;
+      toast('Access revoked successfully','success');
+    }
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block title %}Shared Links — SecureVault{% endblock %}
+{% block page_title %}Shared Links{% endblock %}
+{% block content %}
+<div style="margin-bottom:20px;">
+  <h1 style="font-size:20px;font-weight:800;">🔗 Shared Links</h1>
+  <p style="color:var(--text2);font-size:13px;margin-top:4px;">Manage all your active and revoked share links</p>
+</div>
+<div class="card">
+  {% if shares %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Document</th><th>Status</th><th>Options</th><th>Views</th><th>Expires</th><th>Created</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for s in shares %}
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span>{% if s.doc_type=='pdf' %}📄{% elif s.doc_type=='image' %}🖼️{% else %}📁{% endif %}</span>
+              <div>
+                <div style="font-size:12.5px;font-weight:600;">{{ s.original_name }}</div>
+                <div style="font-size:10.5px;color:var(--text3);font-family:monospace;">{{ s.token[:18] }}...</div>
+              </div>
+            </div>
+          </td>
+          <td>
+            {% if s.revoked %}<span class="badge badge-red">Revoked</span>
+            {% else %}<span class="badge badge-green">● Active</span>{% endif %}
+          </td>
+          <td>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+              {% if s.otp_enabled %}<span class="badge badge-purple" style="font-size:9px;">OTP</span>{% endif %}
+              {% if s.watermark_enabled %}<span class="badge badge-blue" style="font-size:9px;">WM</span>{% endif %}
+              {% if s.drm_enabled %}<span class="badge badge-accent" style="font-size:9px;">DRM</span>{% endif %}
+              {% if s.download_enabled %}<span class="badge badge-yellow" style="font-size:9px;">DL</span>{% endif %}
+            </div>
+          </td>
+          <td style="font-size:12px;">{{ s.view_count }}{% if s.view_limit %}/{{ s.view_limit }}{% endif %}</td>
+          <td style="font-size:11px;color:var(--text2);">{{ s.expires_at | ist }}</td>
+          <td style="font-size:11px;color:var(--text3);">{{ s.created_at | ist }}</td>
+          <td>
+            <div style="display:flex;gap:4px;">
+              <button class="btn btn-secondary btn-sm" onclick="copyText('{{ request.host_url }}share/{{ s.token }}')">📋</button>
+              {% if not s.revoked %}
+              <button class="btn btn-danger btn-sm" onclick="revokeLink('{{ s.token }}',this)">Revoke</button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div style="text-align:center;padding:48px;color:var(--text2);">
+    <div style="font-size:44px;margin-bottom:12px;">🔗</div>
+    <div style="font-size:15px;font-weight:700;">No share links yet</div>
+    <div style="font-size:12px;margin-top:6px;">Share a document to create links</div>
+    <a href="{{ url_for('documents') }}" class="btn btn-primary" style="margin-top:16px;">Go to Documents</a>
+  </div>
+  {% endif %}
+</div>
+<script>
+function revokeLink(token, btn) {
+  if(!confirm('Revoke this share link? Viewers will immediately lose access.')) return;
+  fetch('/share/'+token+'/revoke',{method:'POST'}).then(r=>r.json()).then(d=>{
+    if(d.success){location.reload();} else toast('Failed to revoke','error');
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,240 @@
+{% extends 'base.html' %}
+{% block title %}Settings — SecureVault{% endblock %}
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:20px;">
+  <h1 style="font-size:20px;font-weight:800;">⚙️ Settings</h1>
+  <p style="color:var(--text2);font-size:13px;margin-top:4px;">Configure your vault preferences</p>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}{% for cat,msg in messages %}
+    <div style="padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:13px;
+      background:{% if cat=='error' %}rgba(239,68,68,.1){% else %}rgba(34,197,94,.1){% endif %};
+      border:1px solid {% if cat=='error' %}rgba(239,68,68,.3){% else %}rgba(34,197,94,.3){% endif %};
+      color:{% if cat=='error' %}var(--red){% else %}var(--green){% endif %};">{{ msg }}</div>
+  {% endfor %}{% endif %}
+{% endwith %}
+
+<div style="display:grid;grid-template-columns:200px 1fr;gap:20px;">
+  <!-- Tabs sidebar -->
+  <div>
+    <div style="display:flex;flex-direction:column;gap:4px;" id="tab-nav">
+      <button class="tab-btn active" onclick="showTab('profile',this)">👤 Profile</button>
+      <button class="tab-btn" onclick="showTab('cloud',this)">☁️ Cloud Storage</button>
+      <button class="tab-btn" onclick="showTab('defaults',this)">🔗 Share Defaults</button>
+      <button class="tab-btn" onclick="showTab('security',this)">🔒 Security</button>
+      <button class="tab-btn" onclick="showTab('about',this)">ℹ️ About</button>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div>
+    <!-- Profile -->
+    <div id="tab-profile" class="card tab-content">
+      <div class="card-title" style="margin-bottom:20px;">👤 Profile Settings</div>
+      <form method="POST">
+        <input type="hidden" name="action" value="profile">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" name="name" value="{{ user.name }}" required>
+        </div>
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" value="{{ user.email }}" disabled style="opacity:.6;">
+          <div style="font-size:11px;color:var(--text3);margin-top:4px;">Email cannot be changed</div>
+        </div>
+        <div class="form-group">
+          <label>Theme</label>
+          <select name="theme">
+            <option value="dark" {% if user.theme=='dark' %}selected{% endif %}>🌙 Dark Mode</option>
+            <option value="light" {% if user.theme=='light' %}selected{% endif %}>☀️ Light Mode</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Profile</button>
+      </form>
+    </div>
+
+    <!-- Cloud Storage -->
+    <div id="tab-cloud" class="card tab-content" style="display:none;">
+      <div class="card-title" style="margin-bottom:20px;">☁️ Cloud Storage (Google Drive via rclone)</div>
+
+      <!-- Status banner -->
+      {% if rclone_ok %}
+        <div style="background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);border-radius:8px;padding:10px 14px;font-size:12.5px;color:var(--green);margin-bottom:16px;">
+          ✅ rclone is installed and ready
+        </div>
+      {% else %}
+        <div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);border-radius:10px;padding:14px;margin-bottom:16px;">
+          <div style="font-weight:700;color:var(--red);margin-bottom:10px;">❌ rclone not installed</div>
+          <div style="font-size:12px;color:var(--text2);margin-bottom:8px;font-weight:600;">Step 1 — Install rclone on your Linux machine:</div>
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:10px;font-family:monospace;font-size:12px;color:#a5b4fc;margin-bottom:10px;">
+            curl https://rclone.org/install.sh | sudo bash
+          </div>
+          <div style="font-size:12px;color:var(--text2);margin-bottom:8px;font-weight:600;">Step 2 — Configure Google Drive:</div>
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:10px;font-family:monospace;font-size:12px;color:#a5b4fc;margin-bottom:10px;">
+            rclone config
+          </div>
+          <div style="font-size:12px;color:var(--text2);">Then: New remote → name it <code style="background:var(--card2);padding:1px 5px;border-radius:3px;">gdrive</code> → Type: Google Drive → Follow OAuth in browser</div>
+          <div style="font-size:12px;color:var(--text2);margin-top:8px;">Step 3 — Come back here, enter <strong>gdrive:</strong> as remote, and click Test Connection.</div>
+        </div>
+      {% endif %}
+
+      <form method="POST">
+        <input type="hidden" name="action" value="cloud">
+        <div class="form-group">
+          <label>rclone Remote Name</label>
+          {% if remotes %}
+          <select name="rclone_remote" id="rclone-remote-sel">
+            <option value="">None (local storage only)</option>
+            {% for r in remotes %}<option value="{{ r }}" {% if sett and sett.rclone_remote==r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+          </select>
+          {% else %}
+          <input type="text" name="rclone_remote" id="rclone-remote-sel"
+                 value="{{ sett.rclone_remote if sett else '' }}"
+                 placeholder="gdrive: or s3: or dropbox:">
+          {% endif %}
+          <div style="font-size:11px;color:var(--text3);margin-top:4px;">Format: remotename: (with colon). Examples: gdrive:, onedrive:, s3:</div>
+        </div>
+        <div class="form-group">
+          <label>Remote Path / Folder</label>
+          <input type="text" name="rclone_path"
+                 value="{{ sett.rclone_path if sett else 'SecureVault/' }}"
+                 placeholder="SecureVault/">
+          <div style="font-size:11px;color:var(--text3);margin-top:4px;">Folder inside the remote where files will be stored</div>
+        </div>
+        <div style="margin-bottom:16px;">
+          <label class="toggle-wrap">
+            <span class="toggle"><input type="checkbox" name="auto_sync" {% if sett and sett.auto_sync %}checked{% endif %}><span class="slider"></span></span>
+            <span class="toggle-label">Auto-sync every new upload to cloud</span>
+          </label>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button type="submit" class="btn btn-primary">💾 Save Settings</button>
+          <button type="button" class="btn btn-secondary" onclick="testRclone()">🔌 Test Connection</button>
+        </div>
+      </form>
+
+      <div id="rclone-test-result" style="margin-top:12px;display:none;padding:10px 14px;border-radius:8px;font-size:12.5px;"></div>
+
+      <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
+        <div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:10px;">📋 Complete Google Drive Setup (copy-paste commands):</div>
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:monospace;font-size:11.5px;color:#a5b4fc;line-height:2.2;">
+          <span style="color:#5a5e78;"># 1. Install rclone</span><br>
+          curl https://rclone.org/install.sh | sudo bash<br><br>
+          <span style="color:#5a5e78;"># 2. Configure (interactive wizard)</span><br>
+          rclone config<br><br>
+          <span style="color:#5a5e78;"># 3. Verify it works</span><br>
+          rclone lsd gdrive:<br><br>
+          <span style="color:#5a5e78;"># 4. Test upload manually</span><br>
+          rclone copy /path/to/file.txt gdrive:SecureVault/
+        </div>
+      </div>
+    </div>
+
+    <!-- Share Defaults -->
+    <div id="tab-defaults" class="card tab-content" style="display:none;">
+      <div class="card-title" style="margin-bottom:20px;">🔗 Default Share Settings</div>
+      <form method="POST">
+        <input type="hidden" name="action" value="defaults">
+        <div class="form-group">
+          <label>Default expiry (hours)</label>
+          <input type="number" name="expiry_default" value="{{ user.expiry_default }}" min="1" max="8760">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px;">
+          <label class="toggle-wrap">
+            <span class="toggle"><input type="checkbox" name="otp_default" {% if user.otp_default %}checked{% endif %}><span class="slider"></span></span>
+            <span class="toggle-label">Enable OTP by default</span>
+          </label>
+          <label class="toggle-wrap">
+            <span class="toggle"><input type="checkbox" name="watermark_default" {% if user.watermark_default %}checked{% endif %}><span class="slider"></span></span>
+            <span class="toggle-label">Enable watermark by default</span>
+          </label>
+          <label class="toggle-wrap">
+            <span class="toggle"><input type="checkbox" name="download_default" {% if user.download_default %}checked{% endif %}><span class="slider"></span></span>
+            <span class="toggle-label">Allow download by default</span>
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Defaults</button>
+      </form>
+    </div>
+
+    <!-- Security -->
+    <div id="tab-security" class="card tab-content" style="display:none;">
+      <div class="card-title" style="margin-bottom:20px;">🔒 Security Settings</div>
+      <form method="POST">
+        <input type="hidden" name="action" value="password">
+        <div class="form-group">
+          <label>Current Password</label>
+          <input type="password" name="current_password" required>
+        </div>
+        <div class="form-group">
+          <label>New Password</label>
+          <input type="password" name="new_password" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Change Password</button>
+      </form>
+      <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
+        <div style="font-size:13px;font-weight:700;margin-bottom:12px;">Encryption Status</div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
+          <div style="display:flex;justify-content:space-between;"><span>Algorithm</span><span class="badge badge-green">AES-256-GCM</span></div>
+          <div style="display:flex;justify-content:space-between;"><span>Key Derivation</span><span class="badge badge-green">PBKDF2-SHA256</span></div>
+          <div style="display:flex;justify-content:space-between;"><span>Iterations</span><span class="badge badge-blue">100,000</span></div>
+          <div style="display:flex;justify-content:space-between;"><span>Per-file Salt</span><span class="badge badge-green">Random 16B</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- About -->
+    <div id="tab-about" class="card tab-content" style="display:none;">
+      <div class="card-title" style="margin-bottom:20px;">ℹ️ About SecureVault</div>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Version</span><span>v3.0.0</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Framework</span><span>Flask + SQLite</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Encryption</span><span>AES-256-GCM</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Timezone</span><span>IST (UTC+5:30)</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:var(--text2);">Cloud</span><span>rclone compatible</span></div>
+      </div>
+      <div style="margin-top:20px;background:rgba(108,99,255,.08);border:1px solid rgba(108,99,255,.2);border-radius:10px;padding:14px;font-size:12px;color:var(--text2);">
+        SecureVault uses per-file encryption keys derived with PBKDF2-SHA256 (100,000 iterations). Each file has a unique random 16-byte salt. Files are never stored in plaintext.
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.tab-btn{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:8px;border:none;background:transparent;color:var(--text2);font-size:13px;font-weight:500;cursor:pointer;transition:.15s;}
+.tab-btn:hover{background:var(--hover);color:var(--text);}
+.tab-btn.active{background:rgba(108,99,255,.12);color:var(--accent);border:1px solid rgba(108,99,255,.2);}
+</style>
+<script>
+function showTab(name, btn) {
+  document.querySelectorAll('.tab-content').forEach(t=>t.style.display='none');
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).style.display='block';
+  btn.classList.add('active');
+}
+function testRclone() {
+  const sel = document.getElementById('rclone-remote-sel');
+  const remote = sel ? sel.value : '';
+  const res = document.getElementById('rclone-test-result');
+  res.style.display='block';
+  res.style.cssText='margin-top:12px;display:block;padding:10px 14px;border-radius:8px;font-size:12.5px;background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.25);color:var(--blue);';
+  res.innerHTML='🔄 Testing connection to <strong>' + (remote||'(none)') + '</strong>...';
+  fetch('/api/rclone/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({remote})})
+    .then(r=>r.json()).then(d=>{
+      if(d.success){
+        res.style.cssText='margin-top:12px;display:block;padding:10px 14px;border-radius:8px;font-size:12.5px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25);color:var(--green);';
+        res.innerHTML='✅ Connection successful! Remote is reachable.<br><code style="font-size:11px;opacity:.8;">'+(d.output||'')+'</code>';
+      } else {
+        res.style.cssText='margin-top:12px;display:block;padding:10px 14px;border-radius:8px;font-size:12.5px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);color:var(--red);';
+        res.innerHTML='❌ Connection failed:<br><code style="font-size:11px;color:var(--text2);">'+(d.error||'Unknown error')+'</code>';
+      }
+    }).catch(e=>{
+      res.style.cssText='margin-top:12px;display:block;padding:10px 14px;border-radius:8px;font-size:12.5px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);color:var(--red);';
+      res.innerHTML='❌ Request failed: '+e.message;
+    });
+}
+</script>
+{% endblock %}

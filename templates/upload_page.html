@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% block title %}Upload & Classify — SecureVault{% endblock %}
+{% block page_title %}Upload &amp; Classify{% endblock %}
+{% block content %}
+<div style="margin-bottom:20px;">
+  <h1 style="font-size:20px;font-weight:800;">⬆️ Upload &amp; Classify</h1>
+  <p style="color:var(--text2);font-size:13px;margin-top:4px;">Upload documents — encrypted with AES-256-GCM before storage</p>
+</div>
+<div style="display:grid;grid-template-columns:1fr 320px;gap:20px;">
+  <div class="card">
+    <form method="POST" action="{{ url_for('upload') }}" enctype="multipart/form-data" id="upload-form">
+      <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <div style="font-size:48px;margin-bottom:12px;">📂</div>
+        <div style="font-size:16px;font-weight:700;">Drop files here or click to browse</div>
+        <div style="font-size:13px;color:var(--text2);margin-top:6px;">PDF, Images, Word, Text — up to 100MB each</div>
+        <div style="margin-top:12px;"><span class="badge badge-green">🔐 AES-256-GCM Encrypted</span></div>
+        <input type="file" name="files" id="file-input" multiple style="display:none" onchange="showFiles(this)">
+      </div>
+      <div id="file-list" style="display:none;margin-top:16px;max-height:220px;overflow-y:auto;">
+        <div style="font-size:11px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Selected Files</div>
+        <div id="file-items"></div>
+      </div>
+      <div id="progress-area" style="display:none;margin-top:16px;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:16px;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:8px;" id="prog-label">🔐 Encrypting...</div>
+        <div class="progress-bar"><div class="progress-fill" id="prog" style="width:0%"></div></div>
+        <div style="font-size:11px;color:var(--text2);margin-top:6px;" id="prog-sub">Preparing files...</div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px;">
+        <button type="submit" class="btn btn-primary" id="upload-btn" style="flex:1;">🔐 Encrypt &amp; Upload</button>
+      </div>
+    </form>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px;">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px;">🔐 Encryption Pipeline</div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px;">
+          <div style="width:28px;height:28px;background:rgba(108,99,255,.15);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;">1</div>
+          <div><div style="font-weight:600;">File Upload</div><div style="font-size:11px;color:var(--text2);">Received in memory</div></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px;">
+          <div style="width:28px;height:28px;background:rgba(34,197,94,.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;">2</div>
+          <div><div style="font-weight:600;">PBKDF2 Key Derivation</div><div style="font-size:11px;color:var(--text2);">100,000 iterations + random salt</div></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px;">
+          <div style="width:28px;height:28px;background:rgba(168,85,247,.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;">3</div>
+          <div><div style="font-weight:600;">AES-256-GCM Encrypt</div><div style="font-size:11px;color:var(--text2);">With random 12-byte nonce</div></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px;">
+          <div style="width:28px;height:28px;background:rgba(59,130,246,.12);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;">4</div>
+          <div><div style="font-weight:600;">Store as .vault</div><div style="font-size:11px;color:var(--text2);">Encrypted blob on disk</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:10px;">📁 Supported Types</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        {% for t in ['PDF','PNG','JPG','DOCX','TXT','XLS','PPT','ZIP'] %}
+        <span class="badge badge-accent">{{ t }}</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const dz=document.getElementById('drop-zone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');document.getElementById('file-input').files=e.dataTransfer.files;showFiles(document.getElementById('file-input'));});
+function showFiles(input){
+  const list=document.getElementById('file-list'),items=document.getElementById('file-items');
+  if(!input.files.length){list.style.display='none';return;}
+  list.style.display='block';items.innerHTML='';
+  for(const f of input.files){
+    const el=document.createElement('div');
+    el.style.cssText='display:flex;align-items:center;gap:8px;padding:7px 0;font-size:12.5px;border-bottom:1px solid var(--border)';
+    const ext=f.name.split('.').pop().toUpperCase();
+    el.innerHTML=`<span class="badge badge-accent">${ext}</span><span style="flex:1">${f.name}</span><span style="color:var(--text2)">${(f.size/1024).toFixed(1)}KB</span>`;
+    items.appendChild(el);
+  }
+}
+document.getElementById('upload-form').addEventListener('submit',()=>{
+  if(!document.getElementById('file-input').files.length)return;
+  document.getElementById('progress-area').style.display='block';
+  document.getElementById('upload-btn').disabled=true;
+  const steps=[
+    {p:20,l:'🔐 Generating encryption key...',s:'PBKDF2-SHA256 × 100,000 iterations'},
+    {p:45,l:'🔒 Encrypting with AES-256-GCM...',s:'Random nonce + salt per file'},
+    {p:70,l:'🔍 Running OCR classification...',s:'Detecting document type'},
+    {p:90,l:'💾 Storing encrypted vault...',s:'Writing .vault file to disk'},
+    {p:100,l:'✅ Upload complete!',s:'File encrypted and stored'}
+  ];
+  let i=0;
+  const iv=setInterval(()=>{
+    if(i<steps.length){
+      document.getElementById('prog').style.width=steps[i].p+'%';
+      document.getElementById('prog-label').textContent=steps[i].l;
+      document.getElementById('prog-sub').textContent=steps[i].s;
+      i++;
+    } else clearInterval(iv);
+  },500);
+});
+</script>
+{% endblock %}

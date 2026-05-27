@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecureVault — Secure Login</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{--accent:#6c63ff;--accent2:#4f46e5;--purple:#a855f7;}
+body{font-family:'Inter',system-ui,sans-serif;background:#080910;color:#e2e4f0;min-height:100vh;overflow:hidden;display:flex;}
+
+/* ANIMATED BACKGROUND */
+.bg{position:fixed;inset:0;z-index:0;}
+.bg-gradient{position:absolute;inset:0;background:radial-gradient(ellipse at 20% 50%,rgba(108,99,255,.15) 0%,transparent 60%),radial-gradient(ellipse at 80% 20%,rgba(168,85,247,.1) 0%,transparent 50%),radial-gradient(ellipse at 60% 80%,rgba(79,70,229,.08) 0%,transparent 50%),#080910;}
+.orbs{position:absolute;inset:0;overflow:hidden;}
+.orb{position:absolute;border-radius:50%;filter:blur(60px);opacity:.4;animation:float 8s ease-in-out infinite;}
+.orb1{width:400px;height:400px;background:rgba(108,99,255,.3);top:-100px;left:-100px;animation-delay:0s;}
+.orb2{width:300px;height:300px;background:rgba(168,85,247,.2);bottom:-80px;right:-80px;animation-delay:3s;}
+.orb3{width:200px;height:200px;background:rgba(79,70,229,.25);top:50%;left:60%;animation-delay:1.5s;}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(20px,-20px) scale(1.05);}}
+
+/* GRID PATTERN */
+.grid-overlay{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.02) 1px,transparent 1px);background-size:40px 40px;}
+
+/* SPLIT LAYOUT */
+.left-panel{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:60px;position:relative;z-index:1;}
+.right-panel{width:480px;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:40px;position:relative;z-index:1;}
+
+/* BRANDING */
+.brand{text-align:center;margin-bottom:48px;}
+.brand-logo{width:72px;height:72px;background:linear-gradient(135deg,#6c63ff,#a855f7);border-radius:22px;display:flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 18px;box-shadow:0 0 40px rgba(108,99,255,.4),0 0 80px rgba(108,99,255,.15);}
+.brand-name{font-size:36px;font-weight:900;background:linear-gradient(135deg,#e2e4f0 0%,#a5a7c0 50%,#6c63ff 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-1px;}
+.brand-sub{font-size:14px;color:#5a5e78;margin-top:6px;letter-spacing:.3px;}
+
+/* FEATURE PILLS */
+.features{display:flex;flex-direction:column;gap:16px;max-width:360px;}
+.feat{display:flex;align-items:center;gap:14px;padding:14px 18px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:12px;backdrop-filter:blur(10px);}
+.feat-icon{font-size:22px;width:36px;height:36px;background:rgba(108,99,255,.15);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.feat-title{font-size:13px;font-weight:700;color:#e2e4f0;}
+.feat-desc{font-size:11.5px;color:#5a5e78;margin-top:2px;}
+
+/* DIVIDER */
+.divider{width:1px;background:linear-gradient(to bottom,transparent,rgba(255,255,255,.08) 30%,rgba(255,255,255,.08) 70%,transparent);margin:0 20px;flex-shrink:0;}
+
+/* CARD */
+.card{background:rgba(20,21,30,.85);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:36px;width:100%;max-width:400px;box-shadow:0 25px 60px rgba(0,0,0,.5);}
+.card-title{font-size:22px;font-weight:800;margin-bottom:4px;}
+.card-sub{font-size:13px;color:#5a5e78;margin-bottom:28px;}
+
+/* FLASH */
+.flash-err{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);color:#ef4444;padding:11px 14px;border-radius:10px;font-size:12.5px;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.flash-ok{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25);color:#22c55e;padding:11px 14px;border-radius:10px;font-size:12.5px;margin-bottom:16px;}
+
+/* FORM */
+.form-group{margin-bottom:16px;}
+label{display:block;font-size:11px;font-weight:700;color:#5a5e78;text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;}
+.input-wrap{position:relative;}
+.input-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:15px;color:#5a5e78;}
+input[type=email],input[type=password],input[type=text]{
+  width:100%;padding:11px 14px 11px 40px;border-radius:10px;
+  border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);
+  color:#e2e4f0;font-size:14px;outline:none;transition:.2s;font-family:inherit;
+}
+input:focus{border-color:rgba(108,99,255,.6);background:rgba(108,99,255,.05);box-shadow:0 0 0 3px rgba(108,99,255,.12);}
+input::placeholder{color:#3a3c52;}
+
+/* BUTTONS */
+.btn-primary{width:100%;padding:12px;border-radius:10px;border:none;
+  background:linear-gradient(135deg,#6c63ff 0%,#4f46e5 100%);
+  color:#fff;font-size:14px;font-weight:700;cursor:pointer;
+  transition:.2s;letter-spacing:.3px;position:relative;overflow:hidden;
+  box-shadow:0 4px 20px rgba(108,99,255,.3);}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 8px 28px rgba(108,99,255,.45);}
+.btn-primary:active{transform:translateY(0);}
+.btn-primary::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.15),transparent);opacity:0;transition:.2s;}
+.btn-primary:hover::after{opacity:1;}
+
+/* DEMO BOX */
+.demo-box{background:rgba(108,99,255,.07);border:1px solid rgba(108,99,255,.18);border-radius:12px;padding:13px 16px;margin-top:18px;}
+.demo-box-title{font-size:10px;font-weight:700;color:#6c63ff;text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;}
+.demo-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:3px;}
+.demo-label{color:#5a5e78;}
+.demo-val{color:#a5a7c0;font-weight:600;cursor:pointer;font-family:monospace;}
+.demo-val:hover{color:#6c63ff;}
+
+.divider-line{display:flex;align-items:center;gap:10px;margin:18px 0;color:#3a3c52;font-size:11px;}
+.divider-line::before,.divider-line::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.06);}
+
+.link-row{text-align:center;font-size:12.5px;color:#5a5e78;margin-top:16px;}
+.link-row a{color:#6c63ff;text-decoration:none;font-weight:600;}
+.link-row a:hover{text-decoration:underline;}
+
+/* EMAIL NOTE */
+.email-note{font-size:10.5px;color:#3a3c52;margin-top:5px;display:flex;align-items:center;gap:4px;}
+
+/* PARTICLES */
+.particles{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
+.particle{position:absolute;width:2px;height:2px;background:rgba(108,99,255,.6);border-radius:50%;animation:rise linear infinite;}
+@keyframes rise{0%{transform:translateY(100vh) scale(0);opacity:0;}10%{opacity:1;}90%{opacity:.3;}100%{transform:translateY(-10px) scale(1);opacity:0;}}
+
+/* STATS */
+.stats-row{display:flex;gap:24px;margin-top:40px;}
+.stat{text-align:center;}
+.stat-num{font-size:22px;font-weight:900;background:linear-gradient(135deg,#6c63ff,#a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.stat-lab{font-size:10px;color:#3a3c52;text-transform:uppercase;letter-spacing:.5px;margin-top:2px;}
+</style>
+</head>
+<body>
+
+<div class="bg">
+  <div class="bg-gradient"></div>
+  <div class="orbs">
+    <div class="orb orb1"></div>
+    <div class="orb orb2"></div>
+    <div class="orb orb3"></div>
+  </div>
+  <div class="grid-overlay"></div>
+  <div class="particles" id="particles"></div>
+</div>
+
+<!-- LEFT BRANDING PANEL -->
+<div class="left-panel">
+  <div class="brand">
+    <div class="brand-logo">
+      <svg width="46" height="46" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Vault body -->
+        <rect x="8" y="20" width="48" height="36" rx="6" fill="white" opacity="0.15"/>
+        <rect x="8" y="20" width="48" height="36" rx="6" stroke="white" stroke-width="2.5" fill="none"/>
+        <!-- Vault door circle -->
+        <circle cx="32" cy="38" r="10" stroke="white" stroke-width="2.5" fill="none"/>
+        <circle cx="32" cy="38" r="4" fill="white" opacity="0.9"/>
+        <!-- Handle -->
+        <line x1="38" y1="32" x2="44" y2="26" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="44" cy="26" r="2.5" fill="white"/>
+        <!-- Dial ticks -->
+        <line x1="32" y1="27" x2="32" y2="29" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="32" y1="47" x2="32" y2="49" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="21" y1="38" x2="23" y2="38" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="41" y1="38" x2="43" y2="38" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+        <!-- Shackle/lock top -->
+        <path d="M22 20 L22 14 Q22 8 32 8 Q42 8 42 14 L42 20" stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="brand-name">SecureVault</div>
+    <div class="brand-sub">Secure Identity & Document Vault</div>
+  </div>
+
+  <div class="features">
+    <div class="feat">
+      <div class="feat-icon">🔒</div>
+      <div>
+        <div class="feat-title">AES-256-GCM Encryption</div>
+        <div class="feat-desc">Every file encrypted with military-grade encryption before storage</div>
+      </div>
+    </div>
+    <div class="feat">
+      <div class="feat-icon">🛡️</div>
+      <div>
+        <div class="feat-title">DRM Protection</div>
+        <div class="feat-desc">Prevent screenshots, copying, and unauthorized downloads</div>
+      </div>
+    </div>
+    <div class="feat">
+      <div class="feat-icon">🔑</div>
+      <div>
+        <div class="feat-title">OTP Verification</div>
+        <div class="feat-desc">Secure shared links with one-time password authentication</div>
+      </div>
+    </div>
+    <div class="feat">
+      <div class="feat-icon">📋</div>
+      <div>
+        <div class="feat-title">Full Audit Trail</div>
+        <div class="feat-desc">Track every view, download, and access with precise timestamps</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat"><div class="stat-num">AES-256</div><div class="stat-lab">Encryption</div></div>
+    <div class="stat"><div class="stat-num">100K</div><div class="stat-lab">PBKDF2 Iterations</div></div>
+    
+  </div>
+</div>
+
+<!-- DIVIDER -->
+<div class="divider"></div>
+
+<!-- RIGHT FORM PANEL -->
+<div class="right-panel">
+  <div class="card">
+    <div class="card-title">Welcome back 👋</div>
+    <div class="card-sub">Sign in to your encrypted vault</div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}{% for cat,msg in messages %}
+        <div class="{% if cat=='error' %}flash-err{% else %}flash-ok{% endif %}">
+          {% if cat=='error' %}⚠️{% else %}✅{% endif %} {{ msg }}
+        </div>
+      {% endfor %}{% endif %}
+    {% endwith %}
+
+    <form method="POST" id="login-form">
+      <div class="form-group">
+        <label>Email Address</label>
+        <div class="input-wrap">
+          <span class="input-icon">✉️</span>
+          <input type="email" name="email" required placeholder="you@gmail.com" autocomplete="email">
+        </div>
+        <div class="email-note">📌 Only Gmail & Outlook accounts accepted</div>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔑</span>
+          <input type="password" name="password" required placeholder="••••••••" autocomplete="current-password">
+        </div>
+      </div>
+      <button type="submit" class="btn-primary" id="login-btn">
+        <span id="btn-text">🔓 Sign In to Vault</span>
+      </button>
+    </form>
+
+    <div class="divider-line">or use demo account</div>
+
+    <div class="demo-box">
+      <div class="demo-box-title">🎯 Demo Credentials</div>
+      <div class="demo-row">
+        <span class="demo-label">Email</span>
+        <span class="demo-val" onclick="fillDemo('email','demo@vaultid.io')" title="Click to fill">demo@vaultid.io</span>
+      </div>
+      <div class="demo-row">
+        <span class="demo-label">Password</span>
+        <span class="demo-val" onclick="fillDemo('password','demo123')" title="Click to fill">demo123</span>
+      </div>
+      <div style="margin-top:8px;">
+        <button onclick="quickDemo()" style="width:100%;padding:8px;border-radius:8px;border:1px solid rgba(108,99,255,.3);background:rgba(108,99,255,.1);color:#a5a7c0;font-size:12px;font-weight:600;cursor:pointer;transition:.15s;" onmouseover="this.style.background='rgba(108,99,255,.2)'" onmouseout="this.style.background='rgba(108,99,255,.1)'">
+          ⚡ Quick Login with Demo Account
+        </button>
+      </div>
+    </div>
+
+    <div class="link-row">Don't have an account? <a href="{{ url_for('register') }}">Create one free</a></div>
+  </div>
+</div>
+
+<script>
+// Generate floating particles
+const pc = document.getElementById('particles');
+for(let i=0;i<18;i++){
+  const p=document.createElement('div');
+  p.className='particle';
+  p.style.cssText=`left:${Math.random()*100}%;width:${Math.random()*3+1}px;height:${Math.random()*3+1}px;animation-duration:${Math.random()*12+8}s;animation-delay:${Math.random()*10}s;opacity:${Math.random()*.5+.1}`;
+  pc.appendChild(p);
+}
+
+function fillDemo(field,val){
+  document.querySelector(`input[name="${field}"]`).value=val;
+}
+function quickDemo(){
+  document.querySelector('input[name="email"]').value='demo@vaultid.io';
+  document.querySelector('input[name="password"]').value='demo123';
+  document.getElementById('login-form').submit();
+}
+document.getElementById('login-form').addEventListener('submit',()=>{
+  const btn=document.getElementById('login-btn');
+  btn.innerHTML='<span>🔄 Signing in...</span>';
+  btn.disabled=true;
+});
+</script>
+</body>
+</html>

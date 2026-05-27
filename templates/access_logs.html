@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}Access Logs — SecureVault{% endblock %}
+{% block page_title %}Access Logs{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:20px;">
+  <h1 style="font-size:20px;font-weight:800;">📋 Access Logs</h1>
+  <p style="color:var(--text2);font-size:13px;margin-top:4px;">Track all document access events</p>
+</div>
+
+<div class="card">
+  {% if logs %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Document</th>
+          <th>Actor</th>
+          <th>Action</th>
+          <th>Device</th>
+          <th>IP Address</th>
+          <th>Time (IST)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td style="font-size:12.5px;font-weight:600;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ log.original_name or 'Unknown' }}</td>
+          <td style="font-size:12px;color:var(--text2);">{{ log.actor }}</td>
+          <td>
+            <span class="badge 
+              {% if log.action=='Upload' %}badge-green
+              {% elif log.action=='Download' %}badge-blue
+              {% elif log.action=='View' %}badge-purple
+              {% elif log.action=='Delete' %}badge-red
+              {% else %}badge-yellow{% endif %}">
+              {% if log.action=='Upload' %}⬆️{% elif log.action=='Download' %}⬇️{% elif log.action=='View' %}👁️{% else %}🔗{% endif %} {{ log.action }}
+            </span>
+          </td>
+          <td style="font-size:12px;color:var(--text2);">
+            {% if log.device == 'Mobile' %}📱{% else %}💻{% endif %} {{ log.device }}
+          </td>
+          <td style="font-size:12px;font-family:monospace;color:var(--text2);">{{ log.ip_address }}</td>
+          <td style="font-size:11.5px;color:var(--text3);">{{ log.created_at | ist }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div style="text-align:center;padding:48px;color:var(--text2);">
+    <div style="font-size:44px;margin-bottom:12px;">📋</div>
+    <div style="font-size:15px;font-weight:700;">No access logs yet</div>
+    <div style="font-size:12px;margin-top:6px;">Upload and share documents to start tracking access.</div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
